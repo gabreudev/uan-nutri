@@ -167,6 +167,11 @@ document.addEventListener('DOMContentLoaded', () => {
     btnExportJSON: document.getElementById('btnExportJSON'),
     inputImportJSON: document.getElementById('inputImportJSON'),
 
+    // Modal Boas-vindas
+    modalWelcome: document.getElementById('modalWelcome'),
+    btnWelcomeOpenExample: document.getElementById('btnWelcomeOpenExample'),
+    btnWelcomeClose: document.getElementById('btnWelcomeClose'),
+
     // Impressão
     printEstablishment: document.getElementById('printEstablishment'),
     printCode: document.getElementById('printCode'),
@@ -262,11 +267,34 @@ document.addEventListener('DOMContentLoaded', () => {
 
   }
 
+  // ==========================================================================
+  // BOAS-VINDAS: aparece para quem ainda não tem dados (primeira visita ou
+  // conta do Google conectada pela primeira vez), apontando o lugar de exemplo
+  // ==========================================================================
+
+  const WELCOME_SEEN_KEY = 'bpf_uan_welcome_seen';
+
+  function showWelcome(force = false) {
+    if (!force && localStorage.getItem(WELCOME_SEEN_KEY)) return;
+    if (!Store.getPlaces().some(p => p.isExample)) return;
+    dom.modalGoogleDrive.classList.add('hidden');
+    dom.modalGoogleDrive.classList.remove('flex');
+    dom.modalWelcome.classList.remove('hidden');
+    dom.modalWelcome.classList.add('flex');
+  }
+
+  function closeWelcome() {
+    localStorage.setItem(WELCOME_SEEN_KEY, '1');
+    dom.modalWelcome.classList.add('hidden');
+    dom.modalWelcome.classList.remove('flex');
+  }
+
   function init() {
     renderChecklistBlockTabs();
     parseUrlHash();
     attachEventListeners();
     window.addEventListener('hashchange', parseUrlHash);
+    showWelcome();
 
     if (typeof GoogleDriveSync !== 'undefined') {
       GoogleDriveSync.onStatusChange(renderGoogleDriveStatus);
@@ -2121,6 +2149,17 @@ document.addEventListener('DOMContentLoaded', () => {
       reader.readAsText(file);
     });
 
+    // Boas-vindas
+    dom.btnWelcomeOpenExample.addEventListener('click', () => {
+      closeWelcome();
+      const example = Store.getPlaces().find(p => p.isExample);
+      if (example) switchView('PLACE_HISTORY', { placeId: example.id });
+    });
+    dom.btnWelcomeClose.addEventListener('click', closeWelcome);
+
+    // Conta do Google conectada pela primeira vez, sem dados no Drive
+    window.addEventListener('bpf-drive-new-account', () => showWelcome(true));
+
     // Google Drive AppData - Event Listeners
     if (dom.btnOpenGoogleDrive) {
       dom.btnOpenGoogleDrive.addEventListener('click', () => {
@@ -2185,7 +2224,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // Fechar modais ao clicar no fundo escuro (backdrop)
-    [dom.modalPlaceForm, dom.modalEvalForm, dom.modalBackup, dom.modalGoogleDrive].forEach(modal => {
+    [dom.modalPlaceForm, dom.modalEvalForm, dom.modalBackup, dom.modalGoogleDrive, dom.modalWelcome].forEach(modal => {
       if (modal) {
         modal.addEventListener('click', (e) => {
           if (e.target === modal) {

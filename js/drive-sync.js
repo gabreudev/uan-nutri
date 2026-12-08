@@ -288,6 +288,7 @@ const GoogleDriveSync = (function() {
         // Arquivo ainda não existe na nuvem: cria o primeiro backup a partir do local
         console.log('Banco de dados ainda não existe no Google Drive AppData. Criando arquivo inicial...');
         await pushToDrive();
+        window.dispatchEvent(new CustomEvent('bpf-drive-new-account'));
         return true;
       }
 
