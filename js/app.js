@@ -166,6 +166,17 @@ document.addEventListener('DOMContentLoaded', () => {
     btnCloseBackup: document.getElementById('btnCloseBackup'),
     btnExportJSON: document.getElementById('btnExportJSON'),
     inputImportJSON: document.getElementById('inputImportJSON'),
+    selectExportScope: document.getElementById('selectExportScope'),
+    btnExportPlace: document.getElementById('btnExportPlace'),
+
+    // Modal Importação
+    modalImport: document.getElementById('modalImport'),
+    btnCloseImport: document.getElementById('btnCloseImport'),
+    btnCancelImport: document.getElementById('btnCancelImport'),
+    btnConfirmImport: document.getElementById('btnConfirmImport'),
+    importFileInfo: document.getElementById('importFileInfo'),
+    importPlacesList: document.getElementById('importPlacesList'),
+    importConflictBox: document.getElementById('importConflictBox'),
 
     // Modal Boas-vindas
     modalWelcome: document.getElementById('modalWelcome'),
@@ -264,7 +275,121 @@ document.addEventListener('DOMContentLoaded', () => {
       dom.boxDriveStatusConnected.classList.add('hidden');
       dom.boxDriveStatusDisconnected.classList.remove('hidden');
     }
+  }
 
+  // ==========================================================================
+  // EXPORTAR / IMPORTAR: tudo ou um lugar só, para compartilhar entre pessoas
+  // ==========================================================================
+
+  let pendingImport = null;
+
+  function slugify(text) {
+    return String(text || '')
+      .normalize('NFD').replace(/[̀-ͯ]/g, '')
+      .toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '')
+      .slice(0, 40) || 'lugar';
+  }
+
+  function fillExportScopeOptions() {
+    const select = dom.selectExportScope;
+    select.innerHTML = '';
+    select.add(new Option('Todos os lugares', ''));
+    Store.getPlaces().forEach(p => {
+      select.add(new Option(`Só: ${p.code || 'UAN'} - ${p.name || p.establishment || ''}`, p.id));
+    });
+  }
+
+  function exportToFile(placeId = null) {
+    const jsonStr = Store.exportJSON(placeId);
+    if (!jsonStr) {
+      showToast('Lugar não encontrado.');
+      return;
+    }
+    const today = new Date().toISOString().split('T')[0];
+    let fileName = `bpf_uan_todos_os_lugares_${today}.json`;
+    if (placeId) {
+      const place = Store.getPlace(placeId);
+      fileName = `bpf_uan_${slugify(`${place.code}_${place.name || place.establishment}`)}_${today}.json`;
+    }
+    const blob = new Blob([jsonStr], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(placeId ? 'Lugar exportado!' : 'Todos os lugares exportados!');
+  }
+
+  function openImportPreview(parsed, fileName) {
+    pendingImport = parsed;
+    const analysis = Store.analyzeImport(parsed.places);
+    const totalEvals = parsed.places.reduce((n, p) => n + p.evaluations.length, 0);
+    const exportedAt = parsed.exportedAt ? new Date(parsed.exportedAt).toLocaleDateString('pt-BR') : null;
+
+    dom.importFileInfo.textContent =
+      `${fileName}: ${parsed.places.length} ${parsed.places.length === 1 ? 'lugar' : 'lugares'}, ` +
+      `${totalEvals} ${totalEvals === 1 ? 'avaliação' : 'avaliações'}` +
+      (exportedAt ? `, exportado em ${exportedAt}.` : '.');
+
+    dom.importPlacesList.innerHTML = '';
+    analysis.forEach(({ place, exists, newEvals, changedEvals }) => {
+      const li = document.createElement('li');
+      li.className = 'p-2.5 rounded-lg border border-slate-200 bg-white text-xs flex items-start justify-between gap-2';
+
+      const info = document.createElement('div');
+      const title = document.createElement('p');
+      title.className = 'font-bold text-slate-800';
+      title.textContent = `${place.code || 'UAN'} - ${place.name || place.establishment || ''}`;
+      const detail = document.createElement('p');
+      detail.className = 'text-slate-500';
+      if (!exists) {
+        detail.textContent = `${place.evaluations.length} ${place.evaluations.length === 1 ? 'avaliação' : 'avaliações'}`;
+      } else {
+        const parts = [];
+        if (newEvals) parts.push(`${newEvals} ${newEvals === 1 ? 'avaliação nova' : 'avaliações novas'}`);
+        if (changedEvals) parts.push(`${changedEvals} ${changedEvals === 1 ? 'avaliação diferente da sua' : 'avaliações diferentes das suas'}`);
+        detail.textContent = parts.length ? parts.join(', ') : 'Igual ao que você já tem';
+      }
+      info.append(title, detail);
+
+      const badge = document.createElement('span');
+      badge.className = exists
+        ? 'shrink-0 text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-800 border border-blue-300'
+        : 'shrink-0 text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300';
+      badge.textContent = exists ? 'Já existe' : 'Novo';
+
+      li.append(info, badge);
+      dom.importPlacesList.appendChild(li);
+    });
+
+    dom.importConflictBox.classList.toggle('hidden', !analysis.some(a => a.exists));
+    const mergeRadio = dom.importConflictBox.querySelector('input[value="merge"]');
+    if (mergeRadio) mergeRadio.checked = true;
+
+    dom.modalImport.classList.remove('hidden');
+    dom.modalImport.classList.add('flex');
+  }
+
+  function closeImportPreview() {
+    pendingImport = null;
+    dom.modalImport.classList.add('hidden');
+    dom.modalImport.classList.remove('flex');
+  }
+
+  function confirmImport() {
+    if (!pendingImport) return;
+    const mode = dom.importConflictBox.querySelector('input[name="importConflictMode"]:checked')?.value || 'merge';
+    const s = Store.importPlaces(pendingImport.places, mode);
+    closeImportPreview();
+
+    const parts = [];
+    if (s.added) parts.push(`${s.added} ${s.added === 1 ? 'lugar novo' : 'lugares novos'}`);
+    if (s.evalsMerged) parts.push(`${s.evalsMerged} ${s.evalsMerged === 1 ? 'avaliação juntada' : 'avaliações juntadas'}`);
+    if (s.copied) parts.push(`${s.copied} ${s.copied === 1 ? 'cópia' : 'cópias'}`);
+    if (s.replaced) parts.push(`${s.replaced} ${s.replaced === 1 ? 'lugar substituído' : 'lugares substituídos'}`);
+    showToast(parts.length ? `Importado: ${parts.join(', ')}.` : 'Nada mudou: você já tinha tudo deste arquivo.');
+    switchView('PLACES');
   }
 
   // ==========================================================================
@@ -2111,6 +2236,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Backup
     dom.btnOpenBackup.addEventListener('click', () => {
+      fillExportScopeOptions();
       dom.modalBackup.classList.remove('hidden');
       dom.modalBackup.classList.add('flex');
     });
@@ -2121,33 +2247,33 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     dom.btnExportJSON.addEventListener('click', () => {
-      const jsonStr = Store.exportJSON();
-      const blob = new Blob([jsonStr], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `backup_bpf_uan_hierarquico_${new Date().toISOString().split('T')[0]}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast('Backup exportado com sucesso!');
+      exportToFile(dom.selectExportScope.value || null);
+    });
+
+    dom.btnExportPlace.addEventListener('click', () => {
+      exportToFile(state.activePlaceId);
     });
 
     dom.inputImportJSON.addEventListener('change', (e) => {
       const file = e.target.files[0];
+      e.target.value = ''; // permite escolher o mesmo arquivo de novo
       if (!file) return;
       const reader = new FileReader();
       reader.onload = (event) => {
-        if (Store.importJSON(event.target.result)) {
-          dom.modalBackup.classList.add('hidden');
-          dom.modalBackup.classList.remove('flex');
-          showToast('Backup restaurado!');
-          switchView('PLACES');
-        } else {
-          alert('Arquivo de backup inválido.');
+        const parsed = Store.parseImportFile(event.target.result);
+        if (!parsed) {
+          alert('Este arquivo não é uma exportação válida do BPF Digital.');
+          return;
         }
+        dom.modalBackup.classList.add('hidden');
+        dom.modalBackup.classList.remove('flex');
+        openImportPreview(parsed, file.name);
       };
       reader.readAsText(file);
     });
+
+    dom.btnConfirmImport.addEventListener('click', confirmImport);
+    [dom.btnCloseImport, dom.btnCancelImport].forEach(btn => btn.addEventListener('click', closeImportPreview));
 
     // Boas-vindas
     dom.btnWelcomeOpenExample.addEventListener('click', () => {
@@ -2224,7 +2350,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // Fechar modais ao clicar no fundo escuro (backdrop)
-    [dom.modalPlaceForm, dom.modalEvalForm, dom.modalBackup, dom.modalGoogleDrive, dom.modalWelcome].forEach(modal => {
+    [dom.modalPlaceForm, dom.modalEvalForm, dom.modalBackup, dom.modalGoogleDrive, dom.modalWelcome, dom.modalImport].forEach(modal => {
       if (modal) {
         modal.addEventListener('click', (e) => {
           if (e.target === modal) {

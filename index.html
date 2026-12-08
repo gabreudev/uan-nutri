@@ -182,6 +182,9 @@
             <button id="btnEditPlaceData" class="px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 rounded-lg border border-slate-200 transition">
               <i class="fa-regular fa-pen-to-square sm:mr-1"></i><span class="hidden sm:inline">Editar Lugar</span>
             </button>
+            <button id="btnExportPlace" title="Baixar um arquivo deste lugar para outra pessoa importar" class="px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 rounded-lg border border-slate-200 transition">
+              <i class="fa-solid fa-file-export sm:mr-1"></i><span class="hidden sm:inline">Exportar Lugar</span>
+            </button>
             <button id="btnComparePlaceEvals" class="px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 rounded-lg border border-slate-200 transition">
               <i class="fa-solid fa-chart-line sm:mr-1"></i><span>Comparar Evolução deste Lugar</span>
             </button>
@@ -677,6 +680,46 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL: CONFIRMAR IMPORTAÇÃO ==================== -->
+  <div id="modalImport" class="fixed inset-0 z-50 modal-backdrop hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4 modal-dialog my-8">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h3 class="font-bold text-base text-slate-900">Importar Lugares</h3>
+        <button id="btnCloseImport" class="text-slate-400 hover:text-slate-700 p-1">
+          <i class="fa-solid fa-xmark text-sm"></i>
+        </button>
+      </div>
+
+      <p id="importFileInfo" class="text-xs text-slate-500"></p>
+      <ul id="importPlacesList" class="space-y-2 max-h-64 overflow-y-auto"></ul>
+
+      <fieldset id="importConflictBox" class="hidden p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-2 text-xs text-slate-700">
+        <legend class="font-bold text-slate-800 px-1">Para os lugares que você já tem:</legend>
+        <label class="flex items-start gap-2 cursor-pointer">
+          <input type="radio" name="importConflictMode" value="merge" checked class="mt-0.5 accent-emerald-700">
+          <span><strong>Juntar as avaliações</strong> (recomendado). As avaliações novas entram; se a mesma avaliação foi editada dos dois lados, fica a versão mais recente.</span>
+        </label>
+        <label class="flex items-start gap-2 cursor-pointer">
+          <input type="radio" name="importConflictMode" value="copy" class="mt-0.5 accent-emerald-700">
+          <span><strong>Importar como cópia</strong>, separado do seu.</span>
+        </label>
+        <label class="flex items-start gap-2 cursor-pointer">
+          <input type="radio" name="importConflictMode" value="replace" class="mt-0.5 accent-emerald-700">
+          <span><strong>Substituir o meu</strong> pelo do arquivo. Avaliações que só existem no seu serão perdidas.</span>
+        </label>
+      </fieldset>
+
+      <div class="flex gap-2 pt-1">
+        <button id="btnConfirmImport" class="flex-1 py-2 px-3 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold rounded-lg transition">
+          Importar
+        </button>
+        <button id="btnCancelImport" class="flex-1 py-2 px-3 bg-white hover:bg-slate-50 text-slate-800 text-sm font-bold rounded-lg border border-slate-300 transition">
+          Cancelar
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== MODAL: BOAS-VINDAS ==================== -->
   <div id="modalWelcome" class="fixed inset-0 z-50 modal-backdrop hidden items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4 modal-dialog my-8">
@@ -811,23 +854,25 @@
             <i class="fa-solid fa-download text-emerald-700"></i>Exportar Dados
           </h4>
           <p class="text-[11px] text-slate-500">
-            Baixe o arquivo JSON com todos os lugares, avaliações temporais e respostas.
+            Baixe um arquivo com todos os lugares ou só com um deles, com avaliações e respostas. Para outra pessoa analisar um lugar, mande o arquivo dele e ela importa aqui.
           </p>
+          <select id="selectExportScope" class="w-full px-2 py-1.5 text-xs bg-white border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-emerald-600 text-slate-800">
+            <option value="">Todos os lugares</option>
+          </select>
           <button id="btnExportJSON" class="w-full py-1.5 px-3 bg-white hover:bg-slate-100 text-slate-800 font-bold rounded border border-slate-300 transition">
-            Baixar Backup JSON
+            Baixar Arquivo
           </button>
         </div>
 
         <div class="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-2">
           <h4 class="font-bold text-slate-800 flex items-center gap-1.5">
-            <i class="fa-solid fa-upload text-blue-700"></i>Restaurar de Arquivo
+            <i class="fa-solid fa-upload text-blue-700"></i>Importar Arquivo
           </h4>
           <p class="text-[11px] text-slate-500">
-            Carregue um arquivo JSON de backup previamente exportado.
+            Carregue um arquivo exportado por você ou por outra pessoa. Os lugares entram junto com os seus; antes de importar você vê o que vai mudar.
           </p>
           <input type="file" id="inputImportJSON" accept=".json" class="w-full text-xs text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border file:border-slate-300 file:text-xs file:font-semibold file:bg-white hover:file:bg-slate-100 cursor-pointer">
         </div>
-
       </div>
 
     </div>

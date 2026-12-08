@@ -78,6 +78,15 @@ O sistema reflete essa realidade em 4 níveis integrados:
   - Qualquer combinação arbitrária de avaliações selecionadas via caixas de seleção.
 - Botões de **Copiar Tabela** (TSV compatível com Word/Excel) e **Exportar CSV**.
 
+### 5. Exportar e Importar (compartilhar um lugar entre avaliadores)
+- **Exportar**: no botão **Backup**, escolha *Todos os lugares* ou um lugar só e baixe o arquivo `.json`. No histórico de um lugar há também o botão **Exportar Lugar**.
+- **Importar**: carregue um arquivo exportado por você ou por outra pessoa. Antes de importar, o app mostra o que é novo e o que já existe. Os lugares do arquivo **entram junto** com os seus, sem apagar nada.
+- Para um lugar que você já tem, escolha:
+  - **Juntar as avaliações** (padrão): as avaliações novas entram; se a mesma avaliação foi editada dos dois lados, fica a versão mais recente. Assim várias pessoas avaliam o mesmo lugar e trocam arquivos.
+  - **Importar como cópia**: entra como outro lugar, separado.
+  - **Substituir o meu** pelo do arquivo.
+- Textos com `<` e `>` vindos de arquivos importados são trocados por `‹` e `›`, para um arquivo malicioso não conseguir rodar código no navegador de quem importa.
+
 ---
 
 ## ☁️ Banco de Dados em Nuvem: Google Drive AppData (Serverless & Privado)

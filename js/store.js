@@ -385,17 +385,180 @@ const Store = {
   },
 
   /**
-   * Exporta banco de dados completo para JSON
+   * Exporta para JSON todos os lugares ou só um deles
+   * @param {string|null} placeId - null exporta todos
+   * @returns {string|null} null se o lugar não existir
    */
-  exportJSON() {
+  exportJSON(placeId = null) {
+    let places = this.getPlaces();
+    if (placeId) {
+      places = places.filter(p => p.id === placeId);
+      if (places.length === 0) return null;
+    }
     const data = {
       version: '2.0-hierarchical',
       exportedAt: new Date().toISOString(),
-      places: this.getPlaces(),
-      activePlaceId: this.getActivePlaceId(),
-      activeEvalId: this.getActiveEvalId()
+      scope: placeId ? 'place' : 'all',
+      places
     };
     return JSON.stringify(data, null, 2);
+  },
+
+  /**
+   * Lê um arquivo exportado (formato atual ou legado)
+   * @param {string} jsonString
+   * @returns {{places: Array, exportedAt: string|null, scope: string}|null}
+   */
+  parseImportFile(jsonString) {
+    try {
+      const parsed = JSON.parse(jsonString);
+      let places = null;
+
+      if (parsed && Array.isArray(parsed.places)) {
+        places = parsed.places;
+      } else if (Array.isArray(parsed) && parsed.length > 0) {
+        places = parsed[0]?.evaluations ? parsed : this.migrateLegacyData(parsed);
+      } else if (parsed && Array.isArray(parsed.audits)) {
+        places = this.migrateLegacyData(parsed.audits);
+      }
+
+      if (!places) return null;
+      places = places
+        .filter(p => p && p.id && Array.isArray(p.evaluations))
+        .map(p => this.sanitizeImportedPlace(p));
+      if (places.length === 0) return null;
+
+      return {
+        places,
+        exportedAt: parsed.exportedAt || null,
+        scope: parsed.scope || (places.length === 1 ? 'place' : 'all')
+      };
+    } catch (e) {
+      console.error('Falha ao ler arquivo de importação:', e);
+      return null;
+    }
+  },
+
+  /**
+   * Limpa um lugar vindo de arquivo de outra pessoa antes de entrar no app.
+   * A interface monta HTML com esses textos, então '<' e '>' viram aspas
+   * angulares parecidas (‹ ›) e os IDs ficam só com letras, números, '_' e '-'.
+   * Sem isso, um arquivo malicioso poderia rodar código no navegador de quem importa.
+   * @param {Object} place
+   * @returns {Object}
+   */
+  sanitizeImportedPlace(place) {
+    const cleanId = id => String(id).replace(/[^\w-]/g, '-');
+    const walk = value => {
+      if (typeof value === 'string') return value.replace(/</g, '‹').replace(/>/g, '›');
+      if (Array.isArray(value)) return value.map(walk);
+      if (value && typeof value === 'object') {
+        const out = {};
+        Object.keys(value).forEach(k => { out[walk(k)] = walk(value[k]); });
+        return out;
+      }
+      return value;
+    };
+    const clean = walk(place);
+    clean.id = cleanId(clean.id);
+    clean.evaluations = (clean.evaluations || [])
+      .filter(ev => ev && ev.id)
+      .map(ev => ({ ...ev, id: cleanId(ev.id), answers: ev.answers && typeof ev.answers === 'object' ? ev.answers : {} }));
+    return clean;
+  },
+
+  /**
+   * Compara os lugares do arquivo com os que já existem
+   * @param {Array} incomingPlaces
+   * @returns {Array<{place: Object, exists: boolean, newEvals: number, changedEvals: number}>}
+   */
+  analyzeImport(incomingPlaces) {
+    const current = this.getPlaces();
+    return incomingPlaces.map(place => {
+      const existing = current.find(p => p.id === place.id);
+      if (!existing) {
+        return { place, exists: false, newEvals: place.evaluations.length, changedEvals: 0 };
+      }
+      let newEvals = 0;
+      let changedEvals = 0;
+      place.evaluations.forEach(ev => {
+        const mine = (existing.evaluations || []).find(e => e.id === ev.id);
+        if (!mine) newEvals++;
+        else if (JSON.stringify(mine) !== JSON.stringify(ev)) changedEvals++;
+      });
+      return { place, exists: true, newEvals, changedEvals };
+    });
+  },
+
+  /**
+   * Importa lugares somando aos existentes
+   * @param {Array} incomingPlaces
+   * @param {'merge'|'copy'|'replace'} conflictMode - o que fazer com lugar que já existe:
+   *   merge: junta as avaliações (as novas entram; numa avaliação que existe dos dois lados fica a editada por último)
+   *   copy: importa como outro lugar, com IDs novos
+   *   replace: troca o lugar existente pelo do arquivo
+   * @returns {{added: number, merged: number, copied: number, replaced: number, evalsAdded: number, evalsUpdated: number, evalsMerged: number}}
+   */
+  importPlaces(incomingPlaces, conflictMode = 'merge') {
+    const places = this.getPlaces();
+    const summary = { added: 0, merged: 0, copied: 0, replaced: 0, evalsAdded: 0, evalsUpdated: 0, evalsMerged: 0 };
+    const clone = obj => JSON.parse(JSON.stringify(obj));
+    const sortEvals = evals => evals.sort((a, b) =>
+      (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || ''));
+    let seq = 0;
+    const newId = prefix => `${prefix}-${Date.now()}-${(seq++).toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+
+    incomingPlaces.forEach(rawPlace => {
+      const incoming = clone(rawPlace);
+      const idx = places.findIndex(p => p.id === incoming.id);
+
+      if (idx === -1) {
+        places.push(incoming);
+        summary.added++;
+        summary.evalsAdded += incoming.evaluations.length;
+        return;
+      }
+
+      if (conflictMode === 'replace') {
+        places[idx] = incoming;
+        summary.replaced++;
+        return;
+      }
+
+      if (conflictMode === 'copy') {
+        incoming.id = newId('place');
+        incoming.name = `${incoming.name || incoming.establishment || 'Estabelecimento'} (cópia)`;
+        incoming.establishment = incoming.name;
+        delete incoming.isExample;
+        incoming.evaluations.forEach(ev => { ev.id = newId('eval'); });
+        places.push(incoming);
+        summary.copied++;
+        summary.evalsAdded += incoming.evaluations.length;
+        return;
+      }
+
+      // merge
+      const target = places[idx];
+      target.evaluations = target.evaluations || [];
+      incoming.evaluations.forEach(ev => {
+        const i = target.evaluations.findIndex(e => e.id === ev.id);
+        if (i === -1) {
+          target.evaluations.push(ev);
+          summary.evalsAdded++;
+          summary.evalsMerged++;
+        } else if ((ev.updatedAt || '') > (target.evaluations[i].updatedAt || '')) {
+          target.evaluations[i] = ev;
+          summary.evalsUpdated++;
+          summary.evalsMerged++;
+        }
+      });
+      sortEvals(target.evaluations);
+      target.updatedAt = new Date().toISOString();
+      summary.merged++;
+    });
+
+    this.savePlaces(places);
+    return summary;
   },
 
   /**
@@ -437,41 +600,6 @@ const Store = {
     }
   },
 
-  /**
-   * Importa banco de dados de JSON
-   * @param {string} jsonString 
-   * @returns {boolean}
-   */
-  importJSON(jsonString) {
-    try {
-      const parsed = JSON.parse(jsonString);
-      let incomingPlaces = null;
-
-      if (parsed.places && Array.isArray(parsed.places)) {
-        incomingPlaces = parsed.places;
-      } else if (Array.isArray(parsed)) {
-        if (parsed[0]?.evaluations) {
-          incomingPlaces = parsed;
-        } else {
-          incomingPlaces = this.migrateLegacyData(parsed);
-        }
-      } else if (parsed.audits) {
-        incomingPlaces = this.migrateLegacyData(parsed.audits);
-      }
-
-      if (!incomingPlaces || incomingPlaces.length === 0) {
-        throw new Error('Formato inválido.');
-      }
-
-      this.savePlaces(incomingPlaces);
-      this.setActivePlaceId(incomingPlaces[0].id);
-      this.setActiveEvalId(incomingPlaces[0].evaluations[0]?.id || null);
-      return true;
-    } catch (e) {
-      console.error('Falha ao importar JSON:', e);
-      return false;
-    }
-  },
 
   /**
    * Migra dados legados da versão plana (v1) para a hierárquica (v2)
