@@ -15,6 +15,9 @@ const GoogleDriveSync = (function() {
   const FILE_ID_KEY = 'bpf_uan_gdrive_file_id';
   const LAST_SYNC_KEY = 'bpf_uan_gdrive_last_sync';
   const USER_INFO_KEY = 'bpf_uan_gdrive_user_info';
+  // Marca que há alterações locais que ainda não foram enviadas ao Drive
+  // (ex.: a sessão do Google expirou enquanto a pessoa usava o app)
+  const PENDING_PUSH_KEY = 'bpf_uan_gdrive_pending_push';
 
   // Client ID público do app (projeto "BPF Digital UAN" no Google Cloud, conta bpcheckapp).
   // Não é segredo: identifica o app na tela de login do Google e só funciona
@@ -135,15 +138,26 @@ const GoogleDriveSync = (function() {
           localStorage.setItem(TOKEN_EXPIRY_KEY, expiresAt.toString());
 
           setStatus(STATUS.SYNCING, 'Carregando perfil e sincronizando...');
-          await fetchUserProfile();
-          await pullFromDrive(true);
+          const previousEmail = getUserInfo()?.emailAddress || null;
+          const profile = await fetchUserProfile();
+          const currentEmail = profile?.emailAddress || null;
+
+          // Outra conta entrou neste navegador: os dados locais são da conta anterior
+          // e não podem ir para o Drive da nova
+          if (previousEmail && currentEmail && previousEmail !== currentEmail) {
+            clearLocalData();
+          }
+
+          await syncAfterLogin(true);
         }
       });
 
       if (isConnected()) {
         setStatus(STATUS.SYNCED, 'Conectado ao Google Drive');
         // Sincronização em background no carregamento
-        pullFromDrive(false);
+        syncAfterLogin(false);
+      } else if (getUserInfo()) {
+        setStatus(STATUS.DISCONNECTED, 'Sessão do Google expirada. Entre de novo para continuar.');
       } else {
         setStatus(STATUS.DISCONNECTED, 'Pronto para conectar ao Google Drive');
       }
@@ -154,26 +168,38 @@ const GoogleDriveSync = (function() {
   }
 
   /**
-   * Abre o fluxo de consentimento do Google
+   * Abre o fluxo de login do Google
+   * @param {{sameAccount?: boolean}} [options] - sameAccount: renova a sessão da conta
+   *   que já entrou neste navegador, sem mostrar a lista de contas
    */
-  function signIn() {
+  function signIn(options = {}) {
     if (!tokenClient) {
       init();
     }
 
     if (tokenClient) {
       setStatus(STATUS.CONNECTING, 'Aguardando autorização da conta Google...');
-      // 'select_account consent' força a exibição da lista de seleção de contas do Google
-      tokenClient.requestAccessToken({ prompt: 'select_account consent' });
+      const known = getUserInfo();
+      if (options.sameAccount && known?.emailAddress) {
+        tokenClient.requestAccessToken({ prompt: '', login_hint: known.emailAddress });
+      } else {
+        // 'select_account consent' força a exibição da lista de seleção de contas do Google
+        tokenClient.requestAccessToken({ prompt: 'select_account consent' });
+      }
     } else {
       alert('A biblioteca de autenticação do Google ainda está carregando. Tente novamente em alguns segundos.');
     }
   }
 
   /**
-   * Desconecta e revoga o token de acesso
+   * Sai da conta: envia o que estiver pendente, revoga o token e apaga os dados
+   * locais, para a próxima pessoa no mesmo navegador não ver nem herdar nada
    */
-  function signOut() {
+  async function signOut() {
+    if (hasPendingChanges() && isConnected()) {
+      await pushToDrive();
+    }
+
     const token = localStorage.getItem(TOKEN_KEY);
     if (token && typeof google !== 'undefined' && google.accounts && google.accounts.oauth2) {
       try {
@@ -187,10 +213,37 @@ const GoogleDriveSync = (function() {
 
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(TOKEN_EXPIRY_KEY);
-    localStorage.removeItem(FILE_ID_KEY);
     localStorage.removeItem(USER_INFO_KEY);
+    clearLocalData();
 
-    setStatus(STATUS.DISCONNECTED, 'Desconectado do Google Drive');
+    setStatus(STATUS.DISCONNECTED, 'Você saiu da sua conta.');
+  }
+
+  /**
+   * Apaga do navegador os dados da conta que estava usando o app
+   */
+  function clearLocalData() {
+    localStorage.removeItem(FILE_ID_KEY);
+    localStorage.removeItem(LAST_SYNC_KEY);
+    localStorage.removeItem(PENDING_PUSH_KEY);
+    if (typeof Store !== 'undefined' && Store.clearLocalData) {
+      Store.clearLocalData();
+    }
+  }
+
+  function hasPendingChanges() {
+    return localStorage.getItem(PENDING_PUSH_KEY) === '1';
+  }
+
+  /**
+   * Depois de entrar: se havia alterações feitas com a sessão expirada, envia
+   * para o Drive; senão, baixa o que está no Drive
+   */
+  async function syncAfterLogin(interactive) {
+    if (hasPendingChanges()) {
+      return pushToDrive();
+    }
+    return pullFromDrive(interactive);
   }
 
   /**
@@ -404,6 +457,7 @@ const GoogleDriveSync = (function() {
         localStorage.setItem(FILE_ID_KEY, responseData.id);
       }
 
+      localStorage.removeItem(PENDING_PUSH_KEY);
       const updatedTime = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
       localStorage.setItem(LAST_SYNC_KEY, updatedTime);
       setStatus(STATUS.SYNCED, `Salvo no Drive às ${updatedTime}`);
@@ -420,7 +474,13 @@ const GoogleDriveSync = (function() {
    * (Evita múltiplas requisições ao clicar repetidamente em botões de checklist)
    */
   function schedulePush() {
-    if (!isConnected()) return;
+    localStorage.setItem(PENDING_PUSH_KEY, '1');
+    if (!isConnected()) {
+      if (getUserInfo()) {
+        setStatus(STATUS.DISCONNECTED, 'Sessão do Google expirada. As alterações estão guardadas neste navegador; reconecte para enviar ao Drive.');
+      }
+      return;
+    }
 
     setStatus(STATUS.SYNCING, 'Alterações pendentes...');
     if (debouncePushTimer) {
@@ -458,6 +518,7 @@ const GoogleDriveSync = (function() {
     onStatusChange,
     getUserInfo,
     getLastSyncTime,
+    hasPendingChanges,
     pullFromDrive,
     pushToDrive,
     schedulePush

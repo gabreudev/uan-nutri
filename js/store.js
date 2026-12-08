@@ -24,13 +24,14 @@ const Store = {
         if (legacyData) {
           const migrated = this.migrateLegacyData(JSON.parse(legacyData));
           if (migrated && migrated.length > 0) {
-            this.savePlaces(migrated);
+            this.savePlaces(migrated, false);
             return migrated;
           }
         }
 
+        // O exemplo não conta como alteração do usuário: não pode sobrescrever o Drive
         const defaults = this.getDefaultPlaces();
-        this.savePlaces(defaults);
+        this.savePlaces(defaults, false);
         return defaults;
       }
 
@@ -51,7 +52,8 @@ const Store = {
   savePlaces(places, shouldSyncDrive = true) {
     try {
       localStorage.setItem(STORAGE_PLACES_KEY, JSON.stringify(places));
-      if (shouldSyncDrive && typeof GoogleDriveSync !== 'undefined' && GoogleDriveSync.isConnected()) {
+      // schedulePush também marca a alteração como pendente quando a sessão expirou
+      if (shouldSyncDrive && typeof GoogleDriveSync !== 'undefined') {
         GoogleDriveSync.schedulePush();
       }
     } catch (e) {
@@ -644,6 +646,17 @@ const Store = {
     });
 
     return Object.values(placesMap);
+  },
+
+  /**
+   * Apaga os lugares guardados neste navegador (ao sair ou trocar de conta).
+   * Na próxima leitura, o lugar de exemplo volta como na primeira visita.
+   */
+  clearLocalData() {
+    localStorage.removeItem(STORAGE_PLACES_KEY);
+    localStorage.removeItem(LEGACY_STORAGE_KEY);
+    localStorage.removeItem(ACTIVE_PLACE_KEY);
+    localStorage.removeItem(ACTIVE_EVAL_KEY);
   },
 
   getDefaultPlaces() {
