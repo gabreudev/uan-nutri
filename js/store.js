@@ -34,13 +34,9 @@ const Store = {
         return defaults;
       }
 
+      // Lista vazia é válida: o usuário pode ter excluído tudo, inclusive o exemplo
       const parsed = JSON.parse(data);
-      if (!Array.isArray(parsed) || parsed.length === 0) {
-        const defaults = this.getDefaultPlaces();
-        this.savePlaces(defaults);
-        return defaults;
-      }
-      return parsed;
+      return Array.isArray(parsed) ? parsed : [];
     } catch (e) {
       console.error('Erro ao ler dados de lugares do localStorage:', e);
       return this.getDefaultPlaces();
@@ -156,16 +152,12 @@ const Store = {
    */
   deletePlace(placeId) {
     let places = this.getPlaces();
-    if (places.length <= 1) {
-      alert('É necessário manter pelo menos um estabelecimento cadastrado.');
-      return false;
-    }
     places = places.filter(p => p.id !== placeId);
     this.savePlaces(places);
 
-    if (this.getActivePlaceId() === placeId) {
-      this.setActivePlaceId(places[0].id);
-      this.setActiveEvalId(places[0].evaluations[0]?.id || null);
+    if (localStorage.getItem(ACTIVE_PLACE_KEY) === placeId) {
+      localStorage.removeItem(ACTIVE_PLACE_KEY);
+      localStorage.removeItem(ACTIVE_EVAL_KEY);
     }
     return true;
   },
@@ -367,8 +359,8 @@ const Store = {
     let activeId = localStorage.getItem(ACTIVE_PLACE_KEY);
     const places = this.getPlaces();
     if (!activeId || !places.find(p => p.id === activeId)) {
-      activeId = places[0]?.id || 'place-uan-a';
-      this.setActivePlaceId(activeId);
+      activeId = places[0]?.id || null;
+      if (activeId) this.setActivePlaceId(activeId);
     }
     return activeId;
   },
@@ -382,8 +374,8 @@ const Store = {
     const places = this.getPlaces();
     const allFlat = this.getAllEvaluationsFlat();
     if (!evalId || !allFlat.find(e => e.evalId === evalId)) {
-      evalId = allFlat[0]?.evalId || 'eval-uan-a-01';
-      this.setActiveEvalId(evalId);
+      evalId = allFlat[0]?.evalId || null;
+      if (evalId) this.setActiveEvalId(evalId);
     }
     return evalId;
   },
@@ -417,8 +409,9 @@ const Store = {
       let incomingPlaces = null;
 
       if (remoteData.places && Array.isArray(remoteData.places)) {
+        // Pode vir vazio quando o usuário excluiu todos os lugares
         incomingPlaces = remoteData.places;
-      } else if (Array.isArray(remoteData)) {
+      } else if (Array.isArray(remoteData) && remoteData.length > 0) {
         if (remoteData[0]?.evaluations) {
           incomingPlaces = remoteData;
         } else {
@@ -426,7 +419,7 @@ const Store = {
         }
       }
 
-      if (!incomingPlaces || incomingPlaces.length === 0) return false;
+      if (!incomingPlaces) return false;
 
       // Persiste no localStorage local SEM disparar novo push em loop
       this.savePlaces(incomingPlaces, false);
