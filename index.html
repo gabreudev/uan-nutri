@@ -72,8 +72,8 @@
 
       <!-- Ações Primárias -->
       <div class="flex items-center gap-2">
-        <!-- Sincronização Google Drive AppData -->
-        <button id="btnOpenGoogleDrive" title="Gerenciar Banco de Dados no Google Drive (AppData)" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg transition border border-slate-200 flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 shadow-2xs">
+        <!-- Sincronização Google Drive -->
+        <button id="btnOpenGoogleDrive" title="Salvar os dados no Google Drive" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg transition border border-slate-200 flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 shadow-2xs">
           <i class="fa-brands fa-google-drive text-amber-500 text-sm"></i>
           <span id="gdriveHeaderStatusText" class="hidden sm:inline">Google Drive</span>
           <span id="gdriveHeaderStatusDot" class="w-2 h-2 rounded-full bg-slate-300"></span>
@@ -677,7 +677,7 @@
     </div>
   </div>
 
-  <!-- ==================== MODAL: GOOGLE DRIVE APPDATA (BANCO DE DADOS) ==================== -->
+  <!-- ==================== MODAL: GOOGLE DRIVE ==================== -->
   <div id="modalGoogleDrive" class="fixed inset-0 z-50 modal-backdrop hidden items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-5 modal-dialog my-8">
       
@@ -688,8 +688,8 @@
             <i class="fa-brands fa-google-drive"></i>
           </div>
           <div>
-            <h3 class="font-extrabold text-base text-slate-900 tracking-tight">Google Drive AppData</h3>
-            <p class="text-[11px] text-slate-500 font-medium">Banco de Dados em Nuvem Privado da Aplicação</p>
+            <h3 class="font-extrabold text-base text-slate-900 tracking-tight">Google Drive</h3>
+            <p class="text-[11px] text-slate-500 font-medium">Seus dados salvos na sua conta Google</p>
           </div>
         </div>
         <button id="btnCloseGoogleDrive" class="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100 transition">
@@ -714,7 +714,7 @@
               </div>
             </div>
             <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse"></span> AppData Ativo
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse"></span> Conectado
             </span>
           </div>
 
@@ -739,7 +739,7 @@
             <div class="space-y-1">
               <h4 class="font-bold text-slate-900 text-xs">Sincronização em Nuvem Desconectada</h4>
               <p class="text-[11px] text-slate-500 leading-relaxed">
-                Ao conectar, o aplicativo armazena automaticamente os estabelecimentos e avaliações na pasta <strong>AppData</strong> do seu Google Drive. Seus dados ficam protegidos no seu próprio drive pessoal.
+                Ao conectar, os estabelecimentos e avaliações são salvos automaticamente no seu Google Drive. Assim você acessa os mesmos dados em qualquer computador.
               </p>
             </div>
           </div>

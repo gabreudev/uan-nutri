@@ -141,7 +141,7 @@ const GoogleDriveSync = (function() {
       });
 
       if (isConnected()) {
-        setStatus(STATUS.SYNCED, 'Conectado ao Google Drive AppData');
+        setStatus(STATUS.SYNCED, 'Conectado ao Google Drive');
         // Sincronização em background no carregamento
         pullFromDrive(false);
       } else {
@@ -279,7 +279,7 @@ const GoogleDriveSync = (function() {
     const token = getValidAccessToken();
     if (!token) return false;
 
-    setStatus(STATUS.SYNCING, 'Buscando dados no Google Drive AppData...');
+    setStatus(STATUS.SYNCING, 'Buscando dados no Google Drive...');
 
     try {
       const fileId = await findDatabaseFile(token);
@@ -333,7 +333,7 @@ const GoogleDriveSync = (function() {
     const token = getValidAccessToken();
     if (!token) return false;
 
-    setStatus(STATUS.SYNCING, 'Salvando alterações no Google Drive AppData...');
+    setStatus(STATUS.SYNCING, 'Salvando alterações no Google Drive...');
 
     try {
       const payloadString = (typeof Store !== 'undefined' && Store.exportJSON)
