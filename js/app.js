@@ -159,6 +159,15 @@ document.addEventListener('DOMContentLoaded', () => {
     driveLastSyncLabel: document.getElementById('driveLastSyncLabel'),
     btnDriveSyncNow: document.getElementById('btnDriveSyncNow'),
     btnDriveDisconnect: document.getElementById('btnDriveDisconnect'),
+
+    // Tela de entrada (login com Google)
+    viewLogin: document.getElementById('viewLogin'),
+    btnLoginGoogle: document.getElementById('btnLoginGoogle'),
+    btnLoginContinue: document.getElementById('btnLoginContinue'),
+    btnLoginOtherAccount: document.getElementById('btnLoginOtherAccount'),
+    loginKnownAccount: document.getElementById('loginKnownAccount'),
+    loginKnownEmail: document.getElementById('loginKnownEmail'),
+    loginStatusMsg: document.getElementById('loginStatusMsg'),
     btnDriveConnect: document.getElementById('btnDriveConnect'),
 
     // Modal Backup
@@ -210,8 +219,46 @@ document.addEventListener('DOMContentLoaded', () => {
     }, 2800);
   }
 
+  // ==========================================================================
+  // TELA DE ENTRADA: o app só abre depois de entrar com o Google. Se a sessão
+  // expira durante o uso, a pessoa continua no app (as alterações ficam
+  // pendentes) e só reconecta; ao recarregar a página sem sessão, volta aqui.
+  // ==========================================================================
+
+  let appUnlocked = false;
+
+  function lockApp() {
+    appUnlocked = false;
+    renderAuthGate();
+  }
+
+  function renderAuthGate() {
+    if (typeof GoogleDriveSync === 'undefined') return;
+    const info = GoogleDriveSync.getStatus();
+    if (info.isConnected) appUnlocked = true;
+
+    dom.viewLogin.classList.toggle('hidden', appUnlocked);
+    document.body.classList.toggle('overflow-hidden', !appUnlocked);
+    if (appUnlocked) return;
+
+    const known = info.user?.emailAddress;
+    dom.loginKnownAccount.classList.toggle('hidden', !known);
+    dom.btnLoginGoogle.classList.toggle('hidden', Boolean(known));
+    if (known) dom.loginKnownEmail.textContent = known;
+
+    const busy = info.status === 'CONNECTING' || info.status === 'SYNCING';
+    [dom.btnLoginGoogle, dom.btnLoginContinue, dom.btnLoginOtherAccount].forEach(btn => { btn.disabled = busy; });
+
+    const showMsg = busy || info.status === 'ERROR' ||
+      ['Janela de login fechada.', 'Acesso cancelado pelo usuário.'].includes(info.message);
+    dom.loginStatusMsg.classList.toggle('hidden', !showMsg);
+    dom.loginStatusMsg.textContent = busy ? 'Aguardando o Google...' : info.message;
+    dom.loginStatusMsg.className = `text-xs text-center font-medium ${info.status === 'ERROR' ? 'text-rose-700' : 'text-slate-500'}${showMsg ? '' : ' hidden'}`;
+  }
+
   function renderGoogleDriveStatus() {
     if (typeof GoogleDriveSync === 'undefined' || !dom.btnOpenGoogleDrive) return;
+    renderAuthGate();
     const info = GoogleDriveSync.getStatus();
 
     switch (info.status) {
@@ -220,7 +267,7 @@ document.addEventListener('DOMContentLoaded', () => {
         dom.gdriveHeaderStatusDot.className = 'w-2 h-2 rounded-full bg-amber-400';
         break;
       case 'DISCONNECTED':
-        dom.gdriveHeaderStatusText.textContent = 'Conectar Drive';
+        dom.gdriveHeaderStatusText.textContent = 'Reconectar';
         dom.gdriveHeaderStatusDot.className = 'w-2 h-2 rounded-full bg-slate-400';
         break;
       case 'CONNECTING':
@@ -419,7 +466,6 @@ document.addEventListener('DOMContentLoaded', () => {
     parseUrlHash();
     attachEventListeners();
     window.addEventListener('hashchange', parseUrlHash);
-    showWelcome();
 
     if (typeof GoogleDriveSync !== 'undefined') {
       GoogleDriveSync.onStatusChange(renderGoogleDriveStatus);
@@ -2305,22 +2351,36 @@ document.addEventListener('DOMContentLoaded', () => {
     if (dom.btnDriveConnect) {
       dom.btnDriveConnect.addEventListener('click', () => {
         if (typeof GoogleDriveSync !== 'undefined') {
-          GoogleDriveSync.signIn();
+          GoogleDriveSync.signIn({ sameAccount: true });
         }
       });
     }
 
     if (dom.btnDriveDisconnect) {
-      dom.btnDriveDisconnect.addEventListener('click', () => {
-        if (confirm('Deseja realmente desconectar sua conta do Google Drive? Os dados salvos localmente não serão apagados.')) {
-          if (typeof GoogleDriveSync !== 'undefined') {
-            GoogleDriveSync.signOut();
-            showToast('Desconectado do Google Drive.');
-            refreshDriveModal();
-          }
-        }
+      dom.btnDriveDisconnect.addEventListener('click', async () => {
+        if (typeof GoogleDriveSync === 'undefined') return;
+        const msg = GoogleDriveSync.hasPendingChanges() && !GoogleDriveSync.isConnected()
+          ? 'Há alterações que ainda não foram enviadas ao Google Drive porque a sessão expirou. Se sair agora, elas serão perdidas. Sair mesmo assim?'
+          : 'Deseja sair da sua conta? Para usar o app de novo será preciso entrar com o Google.';
+        if (!confirm(msg)) return;
+        dom.modalGoogleDrive.classList.add('hidden');
+        dom.modalGoogleDrive.classList.remove('flex');
+        await GoogleDriveSync.signOut();
+        lockApp();
+        switchView('PLACES');
       });
     }
+
+    // Tela de entrada
+    dom.btnLoginGoogle.addEventListener('click', () => GoogleDriveSync.signIn());
+    dom.btnLoginContinue.addEventListener('click', () => GoogleDriveSync.signIn({ sameAccount: true }));
+    dom.btnLoginOtherAccount.addEventListener('click', () => {
+      if (GoogleDriveSync.hasPendingChanges() &&
+          !confirm('Há alterações desta conta que ainda não foram enviadas ao Google Drive. Se entrar com outra conta, elas serão perdidas. Continuar?')) {
+        return;
+      }
+      GoogleDriveSync.signIn();
+    });
 
     if (dom.btnDriveSyncNow) {
       dom.btnDriveSyncNow.addEventListener('click', async () => {
