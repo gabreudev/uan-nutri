@@ -160,10 +160,6 @@ document.addEventListener('DOMContentLoaded', () => {
     btnDriveSyncNow: document.getElementById('btnDriveSyncNow'),
     btnDriveDisconnect: document.getElementById('btnDriveDisconnect'),
     btnDriveConnect: document.getElementById('btnDriveConnect'),
-    badgeDriveKeySource: document.getElementById('badgeDriveKeySource'),
-    inputDriveClientId: document.getElementById('inputDriveClientId'),
-    btnSaveDriveClientId: document.getElementById('btnSaveDriveClientId'),
-    driveKeyFeedback: document.getElementById('driveKeyFeedback'),
 
     // Modal Backup
     modalBackup: document.getElementById('modalBackup'),
@@ -265,23 +261,6 @@ document.addEventListener('DOMContentLoaded', () => {
       dom.boxDriveStatusDisconnected.classList.remove('hidden');
     }
 
-    // Atualiza identificação da fonte da chave
-    if (info.clientIdSource === 'FILE') {
-      dom.badgeDriveKeySource.textContent = 'Definido em env.js';
-      dom.badgeDriveKeySource.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300';
-      if (!dom.inputDriveClientId.value) {
-        dom.inputDriveClientId.value = info.clientId;
-      }
-    } else if (info.clientIdSource === 'STORAGE') {
-      dom.badgeDriveKeySource.textContent = 'Salvo no Navegador';
-      dom.badgeDriveKeySource.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-800 border border-blue-300';
-      if (!dom.inputDriveClientId.value) {
-        dom.inputDriveClientId.value = info.clientId;
-      }
-    } else {
-      dom.badgeDriveKeySource.textContent = 'Não configurado';
-      dom.badgeDriveKeySource.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300';
-    }
   }
 
   function init() {
@@ -2204,24 +2183,6 @@ document.addEventListener('DOMContentLoaded', () => {
           } else {
             showToast('Erro ao sincronizar. Verifique a conexão.');
           }
-        }
-      });
-    }
-
-    if (dom.btnSaveDriveClientId) {
-      dom.btnSaveDriveClientId.addEventListener('click', () => {
-        const val = (dom.inputDriveClientId.value || '').trim();
-        if (!val) {
-          alert('Por favor, informe um Google Client ID válido.');
-          return;
-        }
-        if (typeof GoogleDriveSync !== 'undefined') {
-          GoogleDriveSync.setClientId(val);
-          dom.driveKeyFeedback.textContent = 'Chave salva com sucesso!';
-          dom.driveKeyFeedback.classList.remove('hidden');
-          setTimeout(() => dom.driveKeyFeedback.classList.add('hidden'), 3500);
-          showToast('Google Client ID salvo no navegador!');
-          refreshDriveModal();
         }
       });
     }

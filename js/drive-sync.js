@@ -14,8 +14,12 @@ const GoogleDriveSync = (function() {
   const TOKEN_EXPIRY_KEY = 'bpf_uan_gdrive_token_expires_at';
   const FILE_ID_KEY = 'bpf_uan_gdrive_file_id';
   const LAST_SYNC_KEY = 'bpf_uan_gdrive_last_sync';
-  const CLIENT_ID_STORAGE_KEY = 'bpf_uan_google_client_id';
   const USER_INFO_KEY = 'bpf_uan_gdrive_user_info';
+
+  // Client ID público do app (projeto "BPF Digital UAN" no Google Cloud, conta bpcheckapp).
+  // Não é segredo: identifica o app na tela de login do Google e só funciona
+  // nas origens autorizadas (gabreudev.github.io e localhost:3000).
+  const GOOGLE_CLIENT_ID = '318553988314-9tqanr5a9m023t6cal6h60p2esbrvunt.apps.googleusercontent.com';
 
   // Status possíveis
   const STATUS = {
@@ -32,49 +36,6 @@ const GoogleDriveSync = (function() {
   let tokenClient = null;
   let debouncePushTimer = null;
   let statusListeners = [];
-
-  /**
-   * Obtém o Client ID configurado (prioriza window.APP_ENV > localStorage)
-   */
-  function getClientId() {
-    if (window.APP_ENV && window.APP_ENV.GOOGLE_CLIENT_ID) {
-      const id = String(window.APP_ENV.GOOGLE_CLIENT_ID).trim();
-      if (id && !id.includes('SEU_GOOGLE_CLIENT_ID')) {
-        return id;
-      }
-    }
-    return localStorage.getItem(CLIENT_ID_STORAGE_KEY) || '';
-  }
-
-  /**
-   * Identifica de onde o Client ID atual foi carregado
-   * @returns {'FILE'|'STORAGE'|null}
-   */
-  function getClientIdSource() {
-    if (window.APP_ENV && window.APP_ENV.GOOGLE_CLIENT_ID) {
-      const id = String(window.APP_ENV.GOOGLE_CLIENT_ID).trim();
-      if (id && !id.includes('SEU_GOOGLE_CLIENT_ID')) {
-        return 'FILE';
-      }
-    }
-    const stored = localStorage.getItem(CLIENT_ID_STORAGE_KEY);
-    if (stored && stored.trim()) {
-      return 'STORAGE';
-    }
-    return null;
-  }
-
-  /**
-   * Salva Client ID fornecido pelo usuário via UI
-   */
-  function setClientId(clientId) {
-    if (!clientId) {
-      localStorage.removeItem(CLIENT_ID_STORAGE_KEY);
-    } else {
-      localStorage.setItem(CLIENT_ID_STORAGE_KEY, clientId.trim());
-    }
-    init();
-  }
 
   /**
    * Notifica ouvintes sobre mudança de estado
@@ -101,9 +62,7 @@ const GoogleDriveSync = (function() {
       message: statusMessage,
       isConnected: isConnected(),
       lastSync: getLastSyncTime(),
-      user: getUserInfo(),
-      clientIdSource: getClientIdSource(),
-      clientId: getClientId()
+      user: getUserInfo()
     };
   }
 
@@ -145,12 +104,6 @@ const GoogleDriveSync = (function() {
    * Inicializa o cliente do Google Identity Services (GIS)
    */
   function init() {
-    const clientId = getClientId();
-    if (!clientId) {
-      setStatus(STATUS.UNCONFIGURED, 'Configure o Google Client ID no env.js ou nas opções.');
-      return;
-    }
-
     if (typeof google === 'undefined' || !google.accounts || !google.accounts.oauth2) {
       // O script do Google ainda pode estar carregando de forma assíncrona
       setTimeout(init, 300);
@@ -159,7 +112,7 @@ const GoogleDriveSync = (function() {
 
     try {
       tokenClient = google.accounts.oauth2.initTokenClient({
-        client_id: clientId,
+        client_id: GOOGLE_CLIENT_ID,
         scope: 'https://www.googleapis.com/auth/drive.appdata',
         callback: async (tokenResponse) => {
           if (tokenResponse.error) {
@@ -204,12 +157,6 @@ const GoogleDriveSync = (function() {
    * Abre o fluxo de consentimento do Google
    */
   function signIn() {
-    const clientId = getClientId();
-    if (!clientId) {
-      alert('Por favor, informe seu Google Client ID nas configurações antes de conectar.');
-      return;
-    }
-
     if (!tokenClient) {
       init();
     }
@@ -505,9 +452,6 @@ const GoogleDriveSync = (function() {
     init,
     signIn,
     signOut,
-    getClientId,
-    getClientIdSource,
-    setClientId,
     isConnected,
     getStatus,
     onStatusChange,
