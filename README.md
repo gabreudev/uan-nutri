@@ -121,12 +121,17 @@ O Client ID não é segredo: ele só identifica o app na tela de login do Google
 
 ---
 
-## 🟢 Conectando ao Google Drive
+## 🟢 Entrando com o Google
+
+O acesso à aplicação exige uma conta Google: enquanto o usuário não entra, a tela de login cobre o sistema.
 
 1. Abra a aplicação no navegador (ex: `http://localhost:3000`).
-2. Clique no botão **Google Drive** no canto superior direito.
-3. Clique no botão preto **Conectar com Google Drive**.
-4. Na janela do Google, escolha a sua conta e clique em **Permitir**.
-5. A janela fecha e o indicador no cabeçalho fica verde, com seu avatar, e-mail e a hora da última sincronização.
+2. Clique em **Entrar com Google**.
+3. Na janela do Google, escolha a sua conta e clique em **Permitir**.
+4. A janela fecha, o sistema abre e o indicador no cabeçalho fica verde, com seu avatar, e-mail e a hora da última sincronização.
 
-Pronto! As alterações feitas na aplicação passam a ser salvas automaticamente no Google Drive da sua conta.
+As alterações passam a ser salvas automaticamente no Google Drive da sua conta. Quem entra pela primeira vez recebe uma mensagem de boas-vindas e um lugar de exemplo, que pode ser excluído.
+
+- **Sessão expirada:** o acesso do Google dura cerca de 1 hora. Se expirar durante o uso, o sistema continua aberto, as alterações ficam guardadas no navegador e o botão **Reconectar** no cabeçalho as envia ao Drive. Ao abrir o app de novo, a tela de login mostra **Continuar como <e-mail>**.
+- **Sair:** no painel do Google Drive, o botão **Sair** envia o que estiver pendente, desconecta a conta e apaga os dados deste navegador. Eles continuam no Drive.
+- **Outra conta:** ao entrar com uma conta diferente da anterior, os dados da conta anterior são apagados deste navegador antes de carregar os da nova.
