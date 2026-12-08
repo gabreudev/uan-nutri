@@ -166,7 +166,6 @@ document.addEventListener('DOMContentLoaded', () => {
     btnCloseBackup: document.getElementById('btnCloseBackup'),
     btnExportJSON: document.getElementById('btnExportJSON'),
     inputImportJSON: document.getElementById('inputImportJSON'),
-    btnResetDefaults: document.getElementById('btnResetDefaults'),
 
     // Impressão
     printEstablishment: document.getElementById('printEstablishment'),
@@ -451,6 +450,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <div class="flex items-start justify-between gap-3 mb-2.5">
             <div class="flex items-center gap-2">
               <span class="font-mono font-bold text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-200">${place.code || 'UAN'}</span>
+              ${place.isExample ? '<span class="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300" title="Dados fictícios para conhecer a plataforma. Pode excluir quando quiser.">Exemplo</span>' : ''}
               <span class="text-xs text-slate-500 font-semibold bg-slate-50 px-2 py-0.5 rounded border border-slate-100">${place.category || 'Alimentação Coletiva'}</span>
             </div>
             <div>${groupBadgeHtml}</div>
@@ -2119,16 +2119,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       };
       reader.readAsText(file);
-    });
-
-    dom.btnResetDefaults.addEventListener('click', () => {
-      if (confirm('Restaurar dados originais da pesquisa? Os dados atuais serão substituídos.')) {
-        Store.resetToDefaults();
-        dom.modalBackup.classList.add('hidden');
-        dom.modalBackup.classList.remove('flex');
-        showToast('Dados restaurados!');
-        switchView('PLACES');
-      }
     });
 
     // Google Drive AppData - Event Listeners

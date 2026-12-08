@@ -474,17 +474,6 @@ const Store = {
   },
 
   /**
-   * Restaura dados padrão com UAN A (diagnóstico e reavaliação) e UAN B
-   */
-  resetToDefaults() {
-    const defaults = this.getDefaultPlaces();
-    this.savePlaces(defaults);
-    this.setActivePlaceId(defaults[0].id);
-    this.setActiveEvalId(defaults[0].evaluations[0].id);
-    return defaults;
-  },
-
-  /**
    * Migra dados legados da versão plana (v1) para a hierárquica (v2)
    */
   migrateLegacyData(legacyAudits) {
