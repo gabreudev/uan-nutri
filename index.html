@@ -123,11 +123,16 @@
 
       <!-- Ações Primárias -->
       <div class="flex items-center gap-2">
-        <!-- Sincronização Google Drive -->
-        <button id="btnOpenGoogleDrive" title="Salvar os dados no Google Drive" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg transition border border-slate-200 flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 shadow-2xs">
-          <i class="fa-brands fa-google-drive text-amber-500 text-sm"></i>
-          <span id="gdriveHeaderStatusText" class="hidden sm:inline">Google Drive</span>
-          <span id="gdriveHeaderStatusDot" class="w-2 h-2 rounded-full bg-slate-300"></span>
+        <!-- Perfil: conta Google, sincronização e Sair -->
+        <button id="btnOpenGoogleDrive" title="Sua conta" aria-label="Sua conta" class="pl-1 pr-1 sm:pr-2.5 py-1 text-xs font-semibold rounded-full transition border border-slate-200 flex items-center gap-2 bg-white hover:bg-slate-50 text-slate-700 shadow-2xs">
+          <span class="relative w-7 h-7 shrink-0">
+            <img id="headerUserImg" src="" alt="" referrerpolicy="no-referrer" class="w-7 h-7 rounded-full object-cover hidden">
+            <span id="headerUserInitial" class="w-7 h-7 rounded-full bg-emerald-700 text-white font-bold text-xs flex items-center justify-center">
+              <i class="fa-solid fa-user text-[11px]"></i>
+            </span>
+            <span id="gdriveHeaderStatusDot" class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ring-2 ring-white bg-slate-300"></span>
+          </span>
+          <span id="gdriveHeaderStatusText" class="max-sm:hidden inline-block max-w-[9rem] truncate">Conta</span>
         </button>
 
         <button id="btnOpenBackup" title="Fazer backup ou restaurar dados" class="px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition border border-slate-200">
@@ -812,11 +817,11 @@
       <!-- Cabeçalho do Modal -->
       <div class="flex items-start justify-between pb-3 border-b border-slate-100">
         <div class="flex items-center gap-2.5">
-          <div class="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 text-lg shadow-2xs">
-            <i class="fa-brands fa-google-drive"></i>
+          <div class="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 text-lg shadow-2xs">
+            <i class="fa-solid fa-circle-user"></i>
           </div>
           <div>
-            <h3 class="font-extrabold text-base text-slate-900 tracking-tight">Google Drive</h3>
+            <h3 class="font-extrabold text-base text-slate-900 tracking-tight">Sua conta</h3>
             <p class="text-[11px] text-slate-500 font-medium">Seus dados salvos na sua conta Google</p>
           </div>
         </div>

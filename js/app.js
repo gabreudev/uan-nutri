@@ -147,6 +147,8 @@ document.addEventListener('DOMContentLoaded', () => {
     btnOpenGoogleDrive: document.getElementById('btnOpenGoogleDrive'),
     gdriveHeaderStatusText: document.getElementById('gdriveHeaderStatusText'),
     gdriveHeaderStatusDot: document.getElementById('gdriveHeaderStatusDot'),
+    headerUserImg: document.getElementById('headerUserImg'),
+    headerUserInitial: document.getElementById('headerUserInitial'),
     modalGoogleDrive: document.getElementById('modalGoogleDrive'),
     btnCloseGoogleDrive: document.getElementById('btnCloseGoogleDrive'),
     boxDriveStatusConnected: document.getElementById('boxDriveStatusConnected'),
@@ -261,35 +263,32 @@ document.addEventListener('DOMContentLoaded', () => {
     renderAuthGate();
     const info = GoogleDriveSync.getStatus();
 
-    switch (info.status) {
-      case 'UNCONFIGURED':
-        dom.gdriveHeaderStatusText.textContent = 'Drive: Configurar';
-        dom.gdriveHeaderStatusDot.className = 'w-2 h-2 rounded-full bg-amber-400';
-        break;
-      case 'DISCONNECTED':
-        dom.gdriveHeaderStatusText.textContent = 'Reconectar';
-        dom.gdriveHeaderStatusDot.className = 'w-2 h-2 rounded-full bg-slate-400';
-        break;
-      case 'CONNECTING':
-        dom.gdriveHeaderStatusText.textContent = 'Conectando...';
-        dom.gdriveHeaderStatusDot.className = 'w-2 h-2 rounded-full bg-blue-500 animate-pulse';
-        break;
-      case 'SYNCING':
-        dom.gdriveHeaderStatusText.textContent = 'Sincronizando...';
-        dom.gdriveHeaderStatusDot.className = 'w-2 h-2 rounded-full bg-blue-500 animate-pulse';
-        break;
-      case 'SYNCED':
-        dom.gdriveHeaderStatusText.textContent = 'Drive Conectado';
-        dom.gdriveHeaderStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
-        break;
-      case 'ERROR':
-        dom.gdriveHeaderStatusText.textContent = 'Erro no Drive';
-        dom.gdriveHeaderStatusDot.className = 'w-2 h-2 rounded-full bg-rose-500';
-        break;
-      default:
-        dom.gdriveHeaderStatusText.textContent = 'Google Drive';
-        dom.gdriveHeaderStatusDot.className = 'w-2 h-2 rounded-full bg-slate-300';
+    // Botão de perfil: foto (ou inicial) da conta, primeiro nome e um ponto de status
+    const user = info.user || null;
+    const firstName = user && user.displayName ? user.displayName.split(' ')[0] : '';
+    if (user && user.photoLink) {
+      dom.headerUserImg.src = user.photoLink;
+      dom.headerUserImg.classList.remove('hidden');
+      dom.headerUserInitial.classList.add('hidden');
+    } else {
+      dom.headerUserImg.classList.add('hidden');
+      dom.headerUserInitial.classList.remove('hidden');
+      if (firstName) dom.headerUserInitial.textContent = firstName.charAt(0).toUpperCase();
+      else dom.headerUserInitial.innerHTML = '<i class="fa-solid fa-user text-[11px]"></i>';
     }
+
+    const dot = 'absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ring-2 ring-white';
+    const states = {
+      DISCONNECTED: ['Reconectar', 'bg-amber-400', 'Sessão expirada: clique para reconectar'],
+      CONNECTING: ['Conectando...', 'bg-blue-500 animate-pulse', 'Conectando à sua conta Google'],
+      SYNCING: ['Salvando...', 'bg-blue-500 animate-pulse', 'Salvando no Google Drive'],
+      SYNCED: [firstName || 'Conta', 'bg-emerald-500', user && user.emailAddress ? `${user.emailAddress} • dados salvos` : 'Dados salvos'],
+      ERROR: ['Erro ao salvar', 'bg-rose-500', 'Erro ao salvar no Google Drive'],
+    };
+    const [label, color, title] = states[info.status] || [firstName || 'Conta', 'bg-slate-300', 'Sua conta'];
+    dom.gdriveHeaderStatusText.textContent = label;
+    dom.gdriveHeaderStatusDot.className = `${dot} ${color}`;
+    dom.btnOpenGoogleDrive.title = `${title} • clique para ver a conta ou sair`;
 
     refreshDriveModal();
   }
